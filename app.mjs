@@ -5,6 +5,7 @@ const state={
  product:params.get("product")==="estrategia"?"estrategia":"arcade",
  game:(params.get("game")||"").slice(0,60),
  mission:(params.get("mission")||"").slice(0,120),
+ missionId:(params.get("missionId")||"").slice(0,24),
  turn:(params.get("turn")||"").slice(0,24),
  progress:(params.get("progress")||"").slice(0,24),
 };
@@ -37,11 +38,12 @@ function send(question){
 }
 function setProduct(next){
  if(next!=="arcade"&&next!=="estrategia")return;
- if(state.product!==next){state.product=next;state.game="";state.mission="";state.turn="";state.progress="";}
+ if(state.product!==next){state.product=next;state.game="";state.mission="";state.missionId="";state.turn="";state.progress="";}
  for(const button of document.querySelectorAll("[data-mode]"))
   button.setAttribute("aria-pressed",String(button.dataset.mode===state.product));
  const strategy=state.product==="estrategia";
- const link=destinationFor(state.product,strategy?"":state.game)||destinationFor(state.product);
+ const missionTarget=state.missionId||state.mission;
+ const link=destinationFor(state.product,strategy?missionTarget:state.game)||destinationFor(state.product);
  $("context-link").href=link;
  $("context-link").firstChild.textContent=strategy?"Abrir PG Estratégia ":"Abrir PG Arcade ";
  $("context-name").textContent=strategy?"PG Estratégia":"PG Arcade";
@@ -60,6 +62,7 @@ function setProduct(next){
  const url=new URL(location.href);
  url.searchParams.set("product",state.product);
  if(!state.game)url.searchParams.delete("game");
+ if(!state.missionId)url.searchParams.delete("missionId");
  if(!state.mission){url.searchParams.delete("mission");url.searchParams.delete("turn");url.searchParams.delete("progress");}
  history.replaceState(null,"",url.pathname+url.search+url.hash);
 }

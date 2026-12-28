@@ -30,6 +30,19 @@ export function getQuickActions(product="arcade"){
  [common[0],{label:"Dica da missão",question:"Quero uma dica da missão"},{label:"Situação atual",question:"Qual o turno atual?"},...common.slice(2)]:
  [common[0],common[1],{label:"Reiniciar",question:"Como reiniciar?"},...common.slice(2)];
 }
+function extractMissionId(value){
+ const text=String(value||"").trim();
+ if(!text||/[<>]|javascript:|\/\//i.test(text))return null;
+ const exact=/^est-(\d{3})$/i.exec(text);
+ if(exact){
+  const n=Number(exact[1]);
+  return Number.isInteger(n)&&n>=1&&n<=150?"est-"+exact[1]:null;
+ }
+ const embedded=/(?:^|[\s(\[·\-–—])(est-(\d{3}))(?=$|[\s)\]·:,\-–—])/i.exec(text);
+ if(!embedded)return null;
+ const n=Number(embedded[2]);
+ return Number.isInteger(n)&&n>=1&&n<=150?"est-"+embedded[2]:null;
+}
 export function destinationFor(product,id=""){
  if(product==="arcade"){
   if(id && Object.hasOwn(GAMES,id))return ARCADE+"#/jogar/"+encodeURIComponent(id);
@@ -37,9 +50,8 @@ export function destinationFor(product,id=""){
  }
  if(product==="estrategia"){
   if(!id)return STRATEGIA;
-  const match=/^est-(\d{3})$/.exec(id);
-  const n=match?Number(match[1]):NaN;
-  return Number.isInteger(n)&&n>=1&&n<=150?STRATEGIA+"#"+id:null;
+  const missionId=extractMissionId(id);
+  return missionId?STRATEGIA+"#"+missionId:null;
  }
  return null;
 }
@@ -50,7 +62,12 @@ export function answerQuestion({product="arcade",question="",game="",mission="",
  if(!q||q.length>240||!/[a-z0-9]/.test(q))return {topic:"fallback",answer:fallback};
  const strategy=product==="estrategia";
  const gameInfo=Object.hasOwn(GAMES,game)?GAMES[game]:null;
- const family=FAMILIES.find(([label])=>normalizeText(mission).startsWith(normalizeText(label)+":"));
+ const normalizedMission=normalizeText(mission);
+ const missionId=extractMissionId(mission);
+ const family=FAMILIES.find(([label])=>{
+  const prefix=normalizeText(label)+":";
+  return normalizedMission.startsWith(prefix)||normalizedMission.includes(" "+prefix)||normalizedMission.includes("· "+prefix)||normalizedMission.includes("- "+prefix);
+ });
  let topic="fallback",answer=fallback;
  if(strategy&&/150|quantos|sistema|mecanica|motor|jogos diferentes/.test(q)){
   topic="catalogo";answer="O PG Estratégia oferece 150 missões distintas distribuídas em seis sistemas de regras. São desafios com cenários próprios, não 150 motores de jogos diferentes. Há também jogos independentes com regras próprias.";
@@ -72,7 +89,7 @@ export function answerQuestion({product="arcade",question="",game="",mission="",
  }else if(/paus|reinic|recomec|desfaz|reset|retomar/.test(q)){
   topic="reiniciar";answer=strategy?"Na arena, use Desfazer quando a mecânica permitir ou Reiniciar para recomeçar a missão. Voltar ao catálogo não deve apagar vitórias já registradas.":"Use Pausar/Continuar e Reiniciar quando esses controles existirem no jogo. Reiniciar encerra a sessão atual; favoritos e recordes salvos são independentes.";
  }else if(strategy&&/dica|estrateg|venc|ganh|missao|proximo passo|rota/.test(q)){
-  topic="dica-missao";answer=family?"Dica para "+family[0]+": "+family[1]:"Selecione uma missão no PG Estratégia. Posso dar dicas dos seis sistemas: conquista territorial, rota crítica, comércio, defesa, expedição e planejamento da cidade. Sem a missão informada, não vou inventar um movimento.";
+  topic="dica-missao";answer=family?"Dica para "+family[0]+": "+family[1]:missionId?"Missão "+missionId+" informada sem o nome do sistema. Informe também a família (ex.: Conquista territorial: "+missionId+") para uma dica específica entre os seis sistemas: conquista territorial, rota crítica, comércio, defesa, expedição e planejamento da cidade.":"Selecione uma missão no PG Estratégia. Posso dar dicas dos seis sistemas: conquista territorial, rota crítica, comércio, defesa, expedição e planejamento da cidade. Sem a missão informada, não vou inventar um movimento.";
  }else if(/controle|comando|tecla|seta|toque|touch|mover/.test(q)){
   topic="controles";answer=gameInfo?"Controles de "+gameInfo.name+": "+gameInfo.tip+" Consulte os comandos mostrados no jogo para os detalhes do modo atual.":strategy?"Use os botões na arena, Tab e Enter para acessar controles e as setas quando o tabuleiro permitir. Cada sistema pode ter comandos próprios.":"Cada jogo do Arcade tem comandos próprios. Abra o jogo e confira o painel PG Bot ou o tutorial da partida. Teclado e controles de toque variam por jogo.";
  }else if(/como|jog|inicio|regras|objetivo|ajuda|comec/.test(q)){
